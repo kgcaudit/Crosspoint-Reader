@@ -116,4 +116,27 @@ class ComicNameTest {
         // 꼬리표만 있는 이름은 꼬리표가 곧 이름이다.
         assertTrue("작가" in p("[작가].cbz").cleaned, "꼬리표만 있는 이름을 통째로 지웠다")
     }
+
+    @Test
+    fun `numbers that are part of a title or a year are not read as the volume`() {
+        // 새로 받은 느슨한 번호 읽기("01 나루토" · "원피스 03 고화질")가 제목 · 연도를 번호로 삼지 않는다.
+        assertEquals("20세기 소년", p("20세기 소년 01권.cbz").series)
+        assertNull(p("2019 결산.zip").volume)
+        assertNull(p("Title (2019).cbz").volume)
+        // 뒤에 숫자가 또 있으면 어느 것이 번호인지 모른다 — 고른 것을 그대로 둔다.
+        assertEquals(1.0, p("명탐정 코난 1994 01.zip").volume)
+        assertEquals("명탐정 코난 1994", p("명탐정 코난 1994 01.zip").series)
+        // 한글 호환 자모는 그대로 — 전각 바꾸기가 이름을 깨지 않는다.
+        assertEquals("ㅋㅋ 일기", p("ㅋㅋ 일기 3권.zip").series)
+        // 앞 번호 이름의 작품 이름은 번호 뒤의 글이다 — 폴더 이름으로 대신하면 다른 폴더의 같은 작품과 합쳐지지 않는다.
+        assertEquals("나루토", p("01 나루토.zip").series)
+        assertEquals(1.0, p("01 나루토.zip").volume)
+        // 번호 뒤에 낱말이 더 붙어도 번호를 읽는다.
+        assertEquals(3.0, p("원피스 03 스캔본.zip").volume)
+        assertEquals("원피스", p("원피스 03 스캔본.zip").series)
+        // "第" 는 작품 이름에 남지 않는다.
+        assertEquals("ワンピース", p("ワンピース 第01巻.zip").series)
+        // "하이큐" 의 "하" 는 하권이 아니다.
+        assertNull(p("하이큐 3권 하이라이트.zip").half)
+    }
 }

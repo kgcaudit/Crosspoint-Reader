@@ -5,7 +5,7 @@ package io.github.kgcaudit.reader.document.comic
  *
  * 왜: 만화 파일 이름은 숫자를 0 으로 채우지 않는 일이 흔하다("1, 10, 2"). 글자 순서로 늘어놓으면 10권이 2권 앞에
  * 오고, 압축 안의 쪽도 "1.jpg, 10.jpg, 2.jpg" 로 뒤섞인다. 대소문자는 가리지 않는다. 한글은 코드 순서가 곧
- * 가나다 순이라 따로 다루지 않는다.
+ * 가나다 순이라 따로 다루지 않는다. 전각 숫자("１０")도 숫자로 본다 — 일본 · 중국에서 온 이름이 "１, １０, ２" 로 섰다.
  */
 object NaturalOrder : Comparator<String> {
 
@@ -15,12 +15,12 @@ object NaturalOrder : Comparator<String> {
         while (i < a.length && j < b.length) {
             val ca = a[i]
             val cb = b[j]
-            if (ca in '0'..'9' && cb in '0'..'9') {
+            if (isDigit(ca) && isDigit(cb)) {
                 val ea = digitsEnd(a, i)
                 val eb = digitsEnd(b, j)
                 // 앞의 0 을 떼고 길이 → 글자 순으로 견준다. Long 으로 바꾸지 않는 까닭: 스무 자리 숫자도 넘치지 않게.
-                val na = a.substring(i, ea).trimStart('0')
-                val nb = b.substring(j, eb).trimStart('0')
+                val na = ascii(a.substring(i, ea)).trimStart('0')
+                val nb = ascii(b.substring(j, eb)).trimStart('0')
                 if (na.length != nb.length) return na.length - nb.length
                 val c = na.compareTo(nb)
                 if (c != 0) return c
@@ -43,7 +43,12 @@ object NaturalOrder : Comparator<String> {
 
     private fun digitsEnd(s: String, from: Int): Int {
         var k = from
-        while (k < s.length && s[k] in '0'..'9') k++
+        while (k < s.length && isDigit(s[k])) k++
         return k
     }
+
+    private fun isDigit(c: Char): Boolean = c in '0'..'9' || c in '０'..'９'
+
+    private fun ascii(digits: String): String =
+        if (digits.all { it in '0'..'9' }) digits else digits.map { if (it in '０'..'９') '0' + (it - '０') else it }.joinToString("")
 }
