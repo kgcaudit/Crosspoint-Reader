@@ -213,7 +213,7 @@ object ComicShelf {
     /** 같은 권을 가리는 열쇠. 번호가 없으면 다듬은 이름 — 이름까지 같아야 같은 것이다. */
     private fun slotOf(n: ComicName): String {
         fun d(v: Double?) = v?.let { if (it == kotlin.math.floor(it)) it.toLong().toString() else it.toString() } ?: "-"
-        return if (n.hasNumber) "p${n.part ?: 0}|v${d(n.volume)}-${d(n.volumeEnd)}|c${d(n.chapter)}-${d(n.chapterEnd)}|s${n.special}"
+        return if (n.hasNumber) "p${n.part ?: 0}|v${d(n.volume)}-${d(n.volumeEnd)}|c${d(n.chapter)}-${d(n.chapterEnd)}|s${n.special}|h${n.half ?: 0}"
         else "n|" + ComicName.key(n.cleaned).ifEmpty { n.cleaned }
     }
 
@@ -231,7 +231,8 @@ object ComicShelf {
             n.special -> n.cleaned.removePrefix(n.series).trim().ifEmpty { "외전" }
             else -> n.cleaned
         }
-        return (head + body).trim()
+        val tail = when (n.half) { 1 -> " 상"; 2 -> " 중"; 3 -> " 하"; else -> "" }
+        return (head + body + tail).trim()
     }
 
     /**
@@ -269,7 +270,7 @@ object ComicShelf {
         return if (n.hasNumber || n.special) label(n) else n.cleaned
     }
 
-    /** 부 → 권(범위는 시작) → 화 → 특별편은 끝 → 번호 없는 것은 자연 순서로 맨 뒤. 12.5권은 12 와 13 사이. */
+    /** 부 → 권(범위는 시작) → 상 · 중 · 하 → 화 → 특별편은 끝 → 번호 없는 것은 자연 순서로 맨 뒤. 12.5권은 12 와 13 사이. */
     private val ENTRY_ORDER: Comparator<WorkEntry> = Comparator { a, b ->
         val x = a.name
         val y = b.name
@@ -279,6 +280,7 @@ object ComicShelf {
             { it.special },
             { it.part ?: 0 },
             { it.volume ?: Double.MAX_VALUE },
+            { it.half ?: 0 },
             { it.chapter ?: -1.0 },
         ).takeIf { it != 0 } ?: NaturalOrder.compare(a.label, b.label).takeIf { it != 0 }
             ?: NaturalOrder.compare(a.unit.name, b.unit.name)

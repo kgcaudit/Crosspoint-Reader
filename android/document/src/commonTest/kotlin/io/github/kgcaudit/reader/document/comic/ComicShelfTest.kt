@@ -153,4 +153,49 @@ class ComicShelfTest {
         val chapters = ComicShelf.group((1..48).map { imageFolder("w$it", "${it.toString().padStart(3, '0')}화", "Webtoon", "전학생") }).single()
         assertEquals("1–48화", ComicShelf.summary(chapters.entries))
     }
+
+    private fun labels(vararg names: String): List<String> =
+        ComicShelf.group(names.mapIndexed { i, n -> archive("u$i", n, "만화", "작품") }.reversed()).single().entries.map { it.label }
+
+    @Test
+    fun `volumes numbered only in brackets list every volume in order`() {
+        // 0.62 까지 괄호를 꼬리표로 지워 열두 권이 모두 번호 없는 "나루토" 가 됐다 — 한 권만 보이고 나머지는 사본으로 숨었다.
+        assertEquals((1..12).map { "${it}권" }, labels(*(1..12).map { "나루토 ($it).zip" }.toTypedArray()))
+        assertEquals(listOf("1권", "2권", "10권"), labels("[01] 나루토.zip", "[02] 나루토.zip", "[10] 나루토.zip"))
+    }
+
+    @Test
+    fun `a number in front of the title still orders the volumes as one work`() {
+        // "01 나루토" 는 번호를 못 읽어 권마다 다른 작품이 됐다.
+        assertEquals(listOf("1권", "2권", "10권"), labels("01 나루토.zip", "02 나루토.zip", "10 나루토.zip"))
+    }
+
+    @Test
+    fun `japanese chinese and full width names order by their number`() {
+        assertEquals(listOf("1권", "2권", "3권", "10권"), labels("슬램덩크 １권.zip", "슬램덩크 ２권.zip", "슬램덩크 １０권.zip", "슬램덩크 ３권.zip"))
+        assertEquals(listOf("1권", "2권", "10권"), labels("海贼王 第1卷.zip", "海贼王 第2卷.zip", "海贼王 第10卷.zip"))
+        assertEquals(listOf("1권", "2권", "10권"), labels("ワンピース 第01巻.zip", "ワンピース 第02巻.zip", "ワンピース 10巻.zip"))
+    }
+
+    @Test
+    fun `words after the number do not split a volume off the series`() {
+        // "03 고화질" · "1600px" 가 붙은 권은 번호를 못 읽어 따로 떨어진 작품이 되거나 맨 뒤로 갔다.
+        assertEquals(
+            listOf("1권", "2권", "3권", "10권"),
+            labels("원피스 01권 고화질.zip", "원피스 02권.zip", "원피스 03 고화질.zip", "원피스 10권 완.zip"),
+        )
+        assertEquals(listOf("1권", "2권", "10권"), labels("진격의거인 01 1600px.zip", "진격의거인 02 1600px.zip", "진격의거인 10 1600px.zip"))
+    }
+
+    @Test
+    fun `upper and lower halves of a volume are both listed in order`() {
+        // 상 · 하가 같은 권으로 겹쳐 하권이 사본으로 숨었다.
+        assertEquals(listOf("1권 상", "1권 하", "2권 상", "2권 하"), labels("드래곤볼 1권 하.zip", "드래곤볼 1권 상.zip", "드래곤볼 2권 (하).zip", "드래곤볼 2권 (상).zip"))
+    }
+
+    @Test
+    fun `bundles of chapters and english chapter files keep their places`() {
+        assertEquals(listOf("1–10화", "11–20화", "101–110화"), labels("나혼렙 101-110.zip", "나혼렙 001-010.zip", "나혼렙 011-020.zip"))
+        assertEquals(listOf("1권", "2권", "1000화"), labels("One Piece v01.cbz", "One Piece c1000.cbz", "One Piece v02.cbz"))
+    }
 }

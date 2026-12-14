@@ -26,4 +26,11 @@ class NaturalOrderTest {
         assertEquals(once, names.reversed().sortedWith(NaturalOrder))
         assertEquals(0, NaturalOrder.compare("p1", "p1"))
     }
+
+    @Test
+    fun `full width digits count by value`() {
+        // 전각 숫자를 글자로 보면 "１, １０, ２" 로 섰다.
+        assertEquals(listOf("１권", "２권", "１０권"), listOf("１０권", "２권", "１권").sortedWith(NaturalOrder))
+        assertEquals(listOf("2권", "１０권"), listOf("１０권", "2권").sortedWith(NaturalOrder))
+    }
 }
