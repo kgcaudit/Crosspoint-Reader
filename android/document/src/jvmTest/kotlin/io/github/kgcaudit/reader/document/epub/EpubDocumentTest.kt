@@ -363,4 +363,62 @@ class EpubDocumentTest {
             assertEquals("JPEGDATA", doc.openCoverImage()!!.use { String(it.readBytes()) })
         }
     }
+
+    /** Sigil 0.8.7 이 만든 「또다시 같은 꿈을 꾸었어」 꼴: 표지 표시가 하나도 없고 첫 장이 숨긴 제목 + 앞 · 뒤표지 그림. */
+    private fun unmarked(firstChapter: String, extraManifest: String = "", meta: String = "") = epub(
+        container(),
+        "OEBPS/content.opf" to """
+            <package version="2.0"><metadata>$meta</metadata>
+              <manifest>
+                <item id="cover.xhtml" href="Text/cover.xhtml" media-type="application/xhtml+xml"/>
+                <item id="ch1" href="Text/ch1.xhtml" media-type="application/xhtml+xml"/>
+                <item id="cover_front.jpg" href="Images/cover_front.jpg" media-type="image/jpeg"/>
+                <item id="cover_rear.jpg" href="Images/cover_rear.jpg" media-type="image/jpeg"/>
+                $extraManifest
+              </manifest>
+              <spine><itemref idref="cover.xhtml"/><itemref idref="ch1"/></spine><guide/></package>
+        """.trimIndent(),
+        "OEBPS/Text/cover.xhtml" to firstChapter,
+        "OEBPS/Text/ch1.xhtml" to """<html><body><p>본문</p><img src="../Images/inside.jpg"/></body></html>""",
+        "OEBPS/Images/cover_front.jpg" to "FRONT",
+        "OEBPS/Images/cover_rear.jpg" to "REAR",
+        "OEBPS/Images/inside.jpg" to "INSIDE",
+        "OEBPS/Images/marked.jpg" to "MARKED",
+    )
+
+    private fun EpubDocument.coverText(): String? = openCoverImage()?.use { String(it.readBytes()) }
+
+    @Test
+    fun `a book without any cover mark uses the first picture of its first chapter`() {
+        // 0.62.3 까지 서재에서 글자 카드였다(iOS 실기기 보고). 숨긴 제목 · 뒤표지가 함께 있어도 앞표지(첫 그림)를 고른다.
+        val bytes = unmarked(
+            """<html><body><h1 class="none">처음으로</h1><div class="center"><img src="../Images/cover_front.jpg"/></div>
+               <div><img src="../Images/cover_rear.jpg"/></div></body></html>""",
+        )
+        open(bytes).use { assertEquals("FRONT", it.coverText()) }
+        // SVG 로 감싼 표지(<image xlink:href>)도 같다.
+        val svg = unmarked(
+            """<html><body><svg xmlns:xlink="http://www.w3.org/1999/xlink"><image xlink:href="../Images/cover_front.jpg"/></svg></body></html>""",
+        )
+        open(svg).use { assertEquals("FRONT", it.coverText()) }
+        // 첫 그림의 링크가 깨졌으면 다음 그림으로 — 없는 파일을 표지로 집지 않는다.
+        val broken = unmarked("""<html><body><img src="../Images/missing.jpg"/><img src="../Images/cover_rear.jpg"/></body></html>""")
+        open(broken).use { assertEquals("REAR", it.coverText()) }
+    }
+
+    @Test
+    fun `a first chapter without pictures leaves the book without a cover`() {
+        // 뒤 장의 그림(본문 삽화)을 표지로 끌어오지 않는다 — 이름 표지가 낫다.
+        open(unmarked("""<html><body><h1>1장</h1><p>글만 있다.</p></body></html>""")).use { assertNull(it.coverText()) }
+    }
+
+    @Test
+    fun `a marked cover still wins over the first picture`() {
+        val meta = unmarked(
+            """<html><body><img src="../Images/cover_front.jpg"/></body></html>""",
+            extraManifest = """<item id="mk" href="Images/marked.jpg" media-type="image/jpeg"/>""",
+            meta = """<meta name="cover" content="mk"/>""",
+        )
+        open(meta).use { assertEquals("MARKED", it.coverText()) }
+    }
 }
