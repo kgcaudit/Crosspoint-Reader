@@ -29,7 +29,7 @@ class Cover(val image: ImageBitmap?, val custom: Boolean, val hasOwn: Boolean)
  * 책 표지 보관소. 표지는 한 번 만들어 앱 파일 영역에 줄여 둔다 — 책장을 열 때마다 EPUB 을 풀거나 PDF 첫 쪽을 그리면
  * 목록이 늦게 채워진다.
  *
- * - `auto/`: 책에서 꺼낸 표지(EPUB 의 표지 그림 · PDF 첫 쪽). 표지가 없다고 확인된 책은 `.none` 표시만 남겨 다시 찾지
+ * - `auto/`: 책에서 꺼낸 표지(EPUB 의 표지 그림 · PDF 첫 쪽). 표지가 없다고 확인된 책은 `.none2` 표시([NONE_MARK])만 남겨 다시 찾지
  *   않는다. 파일을 못 읽은 때(저장소가 빠짐)는 표시를 남기지 않는다 — 다음에 다시 찾는다.
  * - `custom/`: 사람이 고른 그림. 원본을 가리키지 않고 **줄인 사본**을 둔다 — 사진 앱에서 원본을 지우거나 옮겨도 표지가
  *   남아야 하고, 사진 고르기로 받은 읽기 허락은 앱을 다시 켜면 풀린다.
@@ -187,7 +187,10 @@ class CoverStore(
             decodeFile(file)?.let { return Own(it, settled = true) }
             file.delete()
         }
-        val none = File(dir, "auto/$key.none")
+        // 표지 없음 표시에 세대를 붙인다. 찾는 법이 넓어지면(0.62.4: 표시 없는 EPUB 은 첫 장의 첫 그림) 옛 표시를 믿지 않고 다시
+        // 찾는다 — 그대로 두면 이미 글자 카드가 된 책은 고친 판에서도 영영 글자 카드였다.
+        File(dir, "auto/$key.none").delete()
+        val none = File(dir, "auto/$key.$NONE_MARK")
         if (none.exists()) return Own(null, settled = true)
         val bitmap = try {
             extract()
@@ -245,6 +248,9 @@ class CoverStore(
             java.security.MessageDigest.getInstance("SHA-1")
                 .digest((if (sizeBytes == null) id else "$id|$sizeBytes").toByteArray())
                 .joinToString("") { "%02x".format(it) }.take(20)
+
+        /** 표지 찾는 법을 넓히면 올린다. */
+        private const val NONE_MARK = "none2"
 
         private fun memoryKey(book: LibraryBook) = "${book.id.value}|${book.sizeBytes}"
 

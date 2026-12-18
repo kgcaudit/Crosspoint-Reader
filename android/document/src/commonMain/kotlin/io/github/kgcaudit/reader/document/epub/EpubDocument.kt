@@ -88,8 +88,25 @@ class EpubDocument private constructor(
      */
     val rightToLeft: Boolean? get() = opf.rightToLeft
 
-    /** 표지 이미지. 없으면 null. */
-    fun openCoverImage(): InputStream? = opf.coverImageItem?.href?.let(zip::openStream)
+    /**
+     * 표지 이미지. 없으면 null.
+     *
+     * OPF 가 표지를 가리키면 그것만 쓴다. 아무 표시도 없으면(Sigil 로 만든 책에 흔하다: `cover-image` · `<meta name="cover">`
+     * 없음, 그림 이름은 `cover_front.jpg`) 첫 장에서 처음 나오는 그림을 표지로 친다 — 빠지면 첫 장이 표지 그림인 책이
+     * 서재에서 글자 카드로 나왔다. "첫 장이 그림 한 장뿐일 때" 로 좁히면 숨긴 제목 · 뒤표지가 함께 든 표지 장을 놓친다.
+     */
+    fun openCoverImage(): InputStream? {
+        val marked = opf.coverImageItem ?: return firstPictureOfFirstChapter()?.let(zip::openStream)
+        return marked.href.let(zip::openStream)
+    }
+
+    /** 첫 장에서 처음 나오는 그림의 zip 경로(장 기준 상대 경로를 푼 것). zip 에 없는 그림(깨진 링크)은 건너뛴다. */
+    private fun firstPictureOfFirstChapter(): String? {
+        val first = readingOrder.firstOrNull() ?: return null
+        return runCatching {
+            zip.openStream(first.href)?.asXhtmlReader()?.use { PictureBooks.scan(first.href, it).images }
+        }.getOrNull()?.firstOrNull { it in zip }
+    }
 
     /**
      * 그림만 든 책이면 그 쪽들(0.50.0, [PictureBooks]). 글 책이면 앞 몇 장에서 멈춘다 — 소설을 열 때마다 장을 모두 읽지 않게.
